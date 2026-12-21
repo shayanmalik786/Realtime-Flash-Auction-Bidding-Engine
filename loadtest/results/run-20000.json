@@ -1,0 +1,282 @@
+{
+  "when": "2026-11-16T06:12:29.096Z",
+  "config": {
+    "CLIENTS": 20000,
+    "PROCS": 2,
+    "WORKERS": 2,
+    "N_AUCTIONS": 3,
+    "STOCK": 100,
+    "RUSH": 10,
+    "BIDS": 2,
+    "BROADCAST_MS": 250,
+    "cpus": 2,
+    "ramGB": 8,
+    "node": "v22.23.4"
+  },
+  "connected": 20000,
+  "connectSecs": 4.544,
+  "bidsSent": 40000,
+  "acks": 40000,
+  "byCode": {
+    "OK": 16141,
+    "TOO_LOW": 18803,
+    "AUCTION_CLOSED": 5056
+  },
+  "serverSideLatencyBuckets": {
+    "edges": [
+      0.5,
+      1,
+      2,
+      5,
+      10,
+      20,
+      50,
+      100,
+      200,
+      500,
+      1000,
+      2000,
+      5000
+    ],
+    "counts": [
+      14024,
+      3565,
+      4317,
+      5979,
+      3397,
+      3300,
+      4963,
+      455,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  "latencyMs": {
+    "p50": 54.97387499999968,
+    "p95": 271.7641130000011,
+    "p99": 399.1582789999993,
+    "max": 511.6321029999999
+  },
+  "snapshotLagMs": {
+    "p50": 150,
+    "p95": 296,
+    "p99": 580
+  },
+  "engine": {
+    "uptimeMs": 26287,
+    "recoveredEvents": 0,
+    "auctions": 3,
+    "bids": 40000,
+    "accepted": 16141,
+    "byCode": {
+      "OK": 16141,
+      "TOO_LOW": 18803,
+      "AUCTION_CLOSED": 5056
+    },
+    "snapshotsPublished": 59,
+    "wal": {
+      "lines": 16147,
+      "batches": 5260,
+      "maxBatch": 181
+    },
+    "eventLoopDelayMs": {
+      "mean": 0.39,
+      "p99": 4.55,
+      "max": 20.83
+    },
+    "rssMB": 77,
+    "cpuMs": 1423
+  },
+  "gateways": [
+    {
+      "pid": 1830,
+      "connections": 10060,
+      "peakConnections": 10060,
+      "totalAccepted": 10060,
+      "refusedCapacity": 0,
+      "bidsForwarded": 20120,
+      "acksSent": 20120,
+      "rateLimited": 0,
+      "overloaded": 0,
+      "badMessages": 0,
+      "slowKilled": 0,
+      "snapshotsSent": 533615,
+      "snapshotsConflated": 0,
+      "inflight": 0,
+      "peakInflight": 508,
+      "eventLoopDelayMs": {
+        "mean": 1.65,
+        "p99": 22.78,
+        "max": 131.69
+      },
+      "rssMB": 140,
+      "bidLatency": {
+        "edgesMs": [
+          0.5,
+          1,
+          2,
+          5,
+          10,
+          20,
+          50,
+          100,
+          200,
+          500,
+          1000,
+          2000,
+          5000
+        ],
+        "counts": [
+          7591,
+          1797,
+          2078,
+          2832,
+          1722,
+          2191,
+          1870,
+          39,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "cpuMs": 7481
+    },
+    {
+      "pid": 1831,
+      "connections": 9940,
+      "peakConnections": 9940,
+      "totalAccepted": 9940,
+      "refusedCapacity": 0,
+      "bidsForwarded": 19880,
+      "acksSent": 19880,
+      "rateLimited": 0,
+      "overloaded": 0,
+      "badMessages": 0,
+      "slowKilled": 0,
+      "snapshotsSent": 527241,
+      "snapshotsConflated": 0,
+      "inflight": 0,
+      "peakInflight": 485,
+      "eventLoopDelayMs": {
+        "mean": 1.54,
+        "p99": 20.46,
+        "max": 111.44
+      },
+      "rssMB": 141,
+      "bidLatency": {
+        "edgesMs": [
+          0.5,
+          1,
+          2,
+          5,
+          10,
+          20,
+          50,
+          100,
+          200,
+          500,
+          1000,
+          2000,
+          5000
+        ],
+        "counts": [
+          6433,
+          1768,
+          2239,
+          3147,
+          1675,
+          1109,
+          3093,
+          416,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "cpuMs": 7564
+    }
+  ],
+  "checks": [
+    {
+      "name": "all bidders connected",
+      "ok": true,
+      "detail": "20000/20000"
+    },
+    {
+      "name": "every bid received exactly one answer",
+      "ok": true,
+      "detail": "sent 40000, acked 40000, unanswered 0"
+    },
+    {
+      "name": "no INTERNAL_ERROR / PERSISTENCE_ERROR / OVERLOADED answers",
+      "ok": true,
+      "detail": "{\"OK\":16141,\"TOO_LOW\":18803,\"AUCTION_CLOSED\":5056}"
+    },
+    {
+      "name": "server and all gateway workers survived (no crash, no restart)",
+      "ok": true,
+      "detail": "pids 1830,1831 -> 1830,1831"
+    },
+    {
+      "name": "no client was disconnected by the server",
+      "ok": true,
+      "detail": "0 unexpected closes; slowKilled=0"
+    },
+    {
+      "name": "every client received snapshots",
+      "ok": true,
+      "detail": "0 without"
+    },
+    {
+      "name": "item1: closed, and all 20,000 clients hold the identical final board",
+      "ok": true,
+      "detail": "1 distinct board(s)"
+    },
+    {
+      "name": "item1: exactly 100 unique winners, sorted by price",
+      "ok": true,
+      "detail": "winning prices 19500 .. 19500 (cents)"
+    },
+    {
+      "name": "item2: closed, and all 20,000 clients hold the identical final board",
+      "ok": true,
+      "detail": "1 distinct board(s)"
+    },
+    {
+      "name": "item2: exactly 100 unique winners, sorted by price",
+      "ok": true,
+      "detail": "winning prices 19300 .. 19300 (cents)"
+    },
+    {
+      "name": "item3: closed, and all 20,000 clients hold the identical final board",
+      "ok": true,
+      "detail": "1 distinct board(s)"
+    },
+    {
+      "name": "item3: exactly 100 unique winners, sorted by price",
+      "ok": true,
+      "detail": "winning prices 19700 .. 19700 (cents)"
+    },
+    {
+      "name": "accepted-bid count matches between clients and engine",
+      "ok": true,
+      "detail": "16141 vs 16141"
+    },
+    {
+      "name": "replaying the write-ahead log reproduces every auction exactly",
+      "ok": true,
+      "detail": "16,147 events replayed"
+    }
+  ]
+}

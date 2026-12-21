@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Flash Auction</title>
+<style>
+  :root { --bg:#0f1420; --card:#171e2e; --line:#26304a; --txt:#e8ecf6; --mut:#8a96b5; --acc:#4f8cff; --ok:#2fc58a; --warn:#ffb84a; --bad:#ff5d6c; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif; background:var(--bg); color:var(--txt); }
+  header { display:flex; flex-wrap:wrap; gap:12px; align-items:center; justify-content:space-between; padding:14px 20px; border-bottom:1px solid var(--line); background:#121a2b; position:sticky; top:0; z-index:5; }
+  h1 { margin:0; font-size:18px; letter-spacing:.3px; }
+  .me { display:flex; gap:8px; align-items:center; color:var(--mut); font-size:13px; }
+  .me b { color:var(--txt); }
+  #conn { padding:3px 10px; border-radius:999px; font-size:12px; font-weight:600; background:#3a2a2d; color:var(--bad); }
+  #conn.on { background:#16352b; color:var(--ok); }
+  #conn.wait { background:#3a331f; color:var(--warn); }
+  main { max-width:1080px; margin:0 auto; padding:20px; display:grid; gap:16px; grid-template-columns:repeat(auto-fill,minmax(320px,1fr)); }
+  .empty { grid-column:1/-1; text-align:center; color:var(--mut); padding:60px 0; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:16px; display:flex; flex-direction:column; gap:12px; }
+  .card.final { border-color:var(--bad); box-shadow:0 0 0 1px var(--bad), 0 0 24px rgba(255,93,108,.25); }
+  .card.closed { opacity:.92; }
+  .row { display:flex; justify-content:space-between; align-items:baseline; gap:8px; }
+  .title { font-weight:650; font-size:17px; }
+  .badge { font-size:11px; font-weight:700; padding:2px 8px; border-radius:6px; letter-spacing:.5px; }
+  .LIVE { background:#16352b; color:var(--ok); } .SCHEDULED { background:#3a331f; color:var(--warn); } .CLOSED { background:#2a2f40; color:var(--mut); }
+  .timer { font-variant-numeric:tabular-nums; font-size:30px; font-weight:700; }
+  .final .timer { color:var(--bad); animation:pulse 1s infinite; }
+  @keyframes pulse { 50% { opacity:.55; } }
+  .sub { color:var(--mut); font-size:13px; }
+  .price { font-size:20px; font-weight:650; font-variant-numeric:tabular-nums; }
+  ol { margin:0; padding:0; list-style:none; display:grid; gap:4px; }
+  li { display:flex; justify-content:space-between; padding:5px 9px; border-radius:7px; background:#1d2640; font-variant-numeric:tabular-nums; font-size:14px; }
+  li.mine { background:#173a5e; outline:1px solid var(--acc); }
+  li span:first-child { color:var(--mut); } li.mine span:first-child { color:var(--txt); font-weight:600; }
+  .status { min-height:20px; font-size:13px; font-weight:600; }
+  .status.win { color:var(--ok); } .status.lose { color:var(--bad); } .status.info { color:var(--mut); font-weight:500; }
+  form { display:flex; gap:8px; }
+  input[type=text] { flex:1; min-width:0; background:#0f1626; color:var(--txt); border:1px solid var(--line); border-radius:8px; padding:9px 10px; font-size:15px; }
+  button { background:var(--acc); color:#fff; border:0; border-radius:8px; padding:9px 14px; font-weight:650; cursor:pointer; font-size:14px; }
+  button.alt { background:#27314d; }
+  button:disabled { opacity:.45; cursor:not-allowed; }
+  #log { max-width:1080px; margin:0 auto; padding:0 20px 40px; color:var(--mut); font-size:12.5px; font-family:ui-monospace,Menlo,Consolas,monospace; }
+  #log div { padding:2px 0; border-bottom:1px dashed #1f2840; }
+  #log .ok { color:var(--ok); } #log .bad { color:var(--bad); }
+</style>
+</head>
+<body>
+<header>
+  <h1>&#9889; Flash Auction</h1>
+  <div class="me">Bidding as <b id="me">-</b> <button class="alt" id="rename" type="button">change</button> <span id="conn">connecting</span></div>
+</header>
+<main id="grid"><div class="empty" id="empty">Waiting for auctions&hellip;</div></main>
+<div id="log"></div>
+
+<script>
+(function () {
+  'use strict';
+  // ------------------------------------------------------------ identity
+  function randomName() { return 'user-' + Math.random().toString(36).slice(2, 7); }
+  function safeStore(get, key, val) {
+    try { return get ? sessionStorage.getItem(key) : sessionStorage.setItem(key, val); } catch (e) { return null; }
+  }
+  var me = safeStore(true, 'fa-name') || randomName();
+  safeStore(false, 'fa-name', me);
+  document.getElementById('me').textContent = me;
+  document.getElementById('rename').onclick = function () {
+    var n = prompt('Bidder name (letters, digits, _ . -; max 32):', me);
+    if (n && /^[A-Za-z0-9_.-]{1,32}$/.test(n)) { safeStore(false, 'fa-name', n); location.reload(); }
+  };
+
+  // ------------------------------------------------------------- helpers
+  var $grid = document.getElementById('grid');
+  var $empty = document.getElementById('empty');
+  var $conn = document.getElementById('conn');
+  var $log = document.getElementById('log');
+
+  function money(c) { return '$' + (c / 100).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+  function parseMoney(s) {
+    s = String(s).replace(/[$,\s]/g, '');
+    if (!/^\d+(\.\d{0,2})?$/.test(s)) return null;
+    var p = s.split('.');
+    return parseInt(p[0], 10) * 100 + (p[1] ? parseInt((p[1] + '0').slice(0, 2), 10) : 0);
+  }
+  function fmtTime(ms) {
+    if (ms < 0) ms = 0;
+    var s = Math.ceil(ms / 1000), h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60);
+    s = s % 60;
+    return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(s).padStart(2, '0');
+  }
+  function log(msg, cls) {
+    var d = document.createElement('div');
+    if (cls) d.className = cls;
+    d.textContent = new Date().toLocaleTimeString() + '  ' + msg;
+    $log.insertBefore(d, $log.firstChild);
+    while ($log.childNodes.length > 40) $log.removeChild($log.lastChild);
+  }
+  function uid() {
+    var a = new Uint8Array(9);
+    (window.crypto || window.msCrypto).getRandomValues(a);
+    return Array.prototype.map.call(a, function (b) { return b.toString(16).padStart(2, '0'); }).join('');
+  }
+
+  // --------------------------------------------------------------- state
+  var auctions = {};      // id -> latest view (ignored if older ver)
+  var cards = {};         // id -> {el, refs}
+  var lastSeq = 0;        // newest snapshot applied on this connection
+  var offset = 0;         // serverTime - clientTime (ms)
+  var offsetSamples = [];
+  var myBest = {};        // auction id -> my best accepted amount
+  var pending = {};       // bid id -> {item, amount}   (unacked; resent after reconnect: idempotent)
+  var ws = null, retry = 0, openedOnce = false;
+
+  function serverNow() { return Date.now() + offset; }
+
+  function noteClock(srvNow) {
+    // latency only ever makes (server - client_recv) too small, so the max sample is the best estimate
+    offsetSamples.push(srvNow - Date.now());
+    if (offsetSamples.length > 12) offsetSamples.shift();
+    offset = Math.max.apply(null, offsetSamples);
+  }
+
+  // ---------------------------------------------------------- connection
+  function setConn(state, text) { $conn.className = state; $conn.textContent = text; }
+
+  function connect() {
+    setConn('wait', openedOnce ? 'reconnecting' : 'connecting');
+    var proto = location.protocol === 'https:' ? 'wss://' : 'ws://';
+    try { ws = new WebSocket(proto + location.host + '/ws'); } catch (e) { return scheduleRetry(); }
+    ws.onopen = function () {
+      retry = 0; openedOnce = true; lastSeq = 0;
+      ws.send(JSON.stringify({ t: 'hello', bidder: me }));
+    };
+    ws.onmessage = function (ev) {
+      var m;
+      try { m = JSON.parse(ev.data); } catch (e) { return; }
+      if (m.t === 'welcome') {
+        setConn('on', 'live');
+        noteClock(m.now);
+        // re-send anything that was in flight when the link dropped (server de-duplicates by id)
+        Object.keys(pending).forEach(function (id) {
+          send({ t: 'bid', id: id, item: pending[id].item, amount: pending[id].amount });
+        });
+      } else if (m.t === 'snap') applySnapshot(m);
+      else if (m.t === 'ack') onAck(m);
+      else if (m.t === 'error') log('server error: ' + m.code, 'bad');
+    };
+    ws.onclose = function () { setConn('', 'offline'); scheduleRetry(); };
+    ws.onerror = function () { try { ws.close(); } catch (e) {} };
+  }
+  function scheduleRetry() {
+    retry++;
+    var d = Math.min(8000, 300 * Math.pow(1.7, retry)) * (0.6 + Math.random() * 0.8); // backoff + jitter
+    setTimeout(connect, d);
+  }
+  function send(obj) {
+    if (ws && ws.readyState === 1) { ws.send(JSON.stringify(obj)); return true; }
+    return false;
+  }
+
+  // ----------------------------------------------------------- snapshots
+  function applySnapshot(s) {
+    if (s.seq <= lastSeq) return;           // stale / out-of-order snapshot: discard
+    lastSeq = s.seq;
+    noteClock(s.now);
+    var seen = {};
+    s.auctions.forEach(function (a) {
+      seen[a.id] = true;
+      var cur = auctions[a.id];
+      if (cur && a.ver < cur.ver) return;   // per-auction version guard
+      auctions[a.id] = a;
+    });
+    Object.keys(auctions).forEach(function (id) { if (!seen[id]) { delete auctions[id]; removeCard(id); } });
+    render();
+  }
+
+  // -------------------------------------------------------------- bidding
+  function placeBid(id, amount) {
+    if (amount === null || !isFinite(amount) || amount < 1) { log('Enter a valid amount, e.g. 125.50', 'bad'); return; }
+    var bidId = uid();
+    pending[bidId] = { item: id, amount: amount };
+    if (!send({ t: 'bid', id: bidId, item: id, amount: amount })) log('Offline - bid will be sent on reconnect', '');
+  }
+  function onAck(m) {
+    var p = pending[m.id];
+    if (m.code === 'RATE_LIMITED' || m.code === 'OVERLOADED') {
+      log('Slow down - ' + m.code.toLowerCase().replace('_', ' ') + ', retrying shortly');
+      if (p) setTimeout(function () { send({ t: 'bid', id: m.id, item: p.item, amount: p.amount }); }, 400 + Math.random() * 400);
+      return;
+    }
+    if (p) delete pending[m.id];
+    if (!p) return;
+    var a = auctions[p.item];
+    var name = a ? a.title : p.item;
+    if (m.ok) {
+      myBest[p.item] = Math.max(myBest[p.item] || 0, m.amount);
+      log(name + ': bid ' + money(m.amount) + ' accepted (rank #' + m.rank + ')' + (m.replayed ? ' [replayed]' : ''), 'ok');
+    } else if (m.code === 'TOO_LOW') {
+      log(name + ': ' + money(p.amount) + ' too low - you need at least ' + money(m.minRequired), 'bad');
+      var c = cards[p.item]; if (c) c.refs.input.value = (m.minRequired / 100).toFixed(2);
+    } else {
+      log(name + ': rejected (' + m.code + ')', 'bad');
+    }
+    render();
+  }
+
+  // ------------------------------------------------------------ rendering
+  function removeCard(id) { if (cards[id]) { cards[id].el.remove(); delete cards[id]; } }
+  function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; }
+
+  function buildCard(a) {
+    var card = el('div', 'card');
+    var r1 = el('div', 'row'); var title = el('div', 'title', a.title); var badge = el('span', 'badge');
+    r1.append(title, badge);
+    var timer = el('div', 'timer');
+    var info = el('div', 'sub');
+    var price = el('div', 'price');
+    var list = el('ol');
+    var status = el('div', 'status');
+    var form = el('form');
+    var input = el('input'); input.type = 'text'; input.setAttribute('inputmode', 'decimal'); input.autocomplete = 'off';
+    var bidBtn = el('button', '', 'Bid'); bidBtn.type = 'submit';
+    var minBtn = el('button', 'alt', 'Min'); minBtn.type = 'button'; minBtn.title = 'Bid the current minimum';
+    form.append(input, minBtn, bidBtn);
+    form.onsubmit = function (e) { e.preventDefault(); placeBid(a.id, parseMoney(input.value)); };
+    minBtn.onclick = function () {
+      var cur = auctions[a.id]; if (!cur) return;
+      var mine = myBest[a.id];
+      var onBoard = cur.top.some(function (t) { return t[0] === me; });
+      placeBid(a.id, onBoard && mine ? mine + cur.minIncrement : cur.toBeat);
+    };
+    card.append(r1, timer, info, price, status, list, form);
+    $grid.appendChild(card);
+    return { el: card, refs: { title: title, badge: badge, timer: timer, info: info, price: price, list: list, status: status, input: input, bidBtn: bidBtn, minBtn: minBtn, form: form, touched: false } };
+  }
+
+  function render() {
+    var ids = Object.keys(auctions);
+    $empty.style.display = ids.length ? 'none' : '';
+    ids.forEach(function (id) {
+      var a = auctions[id];
+      var c = cards[id] || (cards[id] = buildCard(a));
+      var r = c.refs;
+      r.title.textContent = a.title;
+      var live = a.status === 'LIVE';
+      r.badge.textContent = a.status; r.badge.className = 'badge ' + a.status;
+      r.info.textContent = a.stock + ' unit' + (a.stock > 1 ? 's' : '') + ' - top ' + a.stock + ' bidders win - min raise ' + money(a.minIncrement);
+      r.price.textContent = (a.filled >= a.stock ? 'Cutoff ' + money(a.cutoff) + '  |  to beat ' : 'To enter ') + money(a.toBeat);
+      r.list.textContent = '';
+      var mineIdx = -1;
+      a.top.forEach(function (t, i) {
+        var li = el('li', t[0] === me ? 'mine' : '');
+        li.append(el('span', '', '#' + (i + 1) + '  ' + t[0]), el('span', '', money(t[1])));
+        r.list.appendChild(li);
+        if (t[0] === me) mineIdx = i;
+      });
+      var done = a.status === 'CLOSED';
+      var st = r.status;
+      if (mineIdx >= 0) {
+        st.className = 'status win';
+        st.textContent = done ? 'You WON - rank #' + (mineIdx + 1) + ' at ' + money(a.top[mineIdx][1]) : 'You are winning - rank #' + (mineIdx + 1);
+      } else if (myBest[id] && (a.filled < a.stock || myBest[id] > a.cutoff)) {
+        // not in the broadcast top list, but still above the cutoff => inside the winning set
+        st.className = 'status win';
+        st.textContent = (done ? 'You WON' : 'You are winning') + ' (' + money(myBest[id]) + ', above the cutoff)';
+      } else if (myBest[id] && myBest[id] === a.cutoff) {
+        st.className = 'status info';
+        st.textContent = 'At the cutoff (' + money(myBest[id]) + ') - earlier bid wins ties';
+      } else if (myBest[id]) {
+        st.className = 'status lose';
+        st.textContent = done ? 'Auction over - you did not win' : 'Outbid (your best: ' + money(myBest[id]) + ')';
+      } else { st.className = 'status info'; st.textContent = done ? 'Auction over' : ''; }
+      r.bidBtn.disabled = r.minBtn.disabled = r.input.disabled = !live;
+      if (!r.touched && document.activeElement !== r.input) r.input.value = (a.toBeat / 100).toFixed(2);
+      r.input.oninput = function () { r.touched = true; };
+    });
+    tickTimers();
+  }
+
+  function tickTimers() {
+    var now = serverNow();
+    Object.keys(auctions).forEach(function (id) {
+      var a = auctions[id], c = cards[id]; if (!c) return;
+      var left;
+      if (a.status === 'SCHEDULED') { left = a.startsAt - now; c.refs.timer.textContent = 'starts in ' + fmtTime(left); }
+      else if (a.status === 'CLOSED' || now >= a.endsAt) { c.refs.timer.textContent = 'Closed'; left = 0; }
+      else { left = a.endsAt - now; c.refs.timer.textContent = fmtTime(left); }
+      var final = a.status === 'LIVE' && left > 0 && left <= 10000;
+      c.el.className = 'card' + (final ? ' final' : '') + (a.status === 'CLOSED' ? ' closed' : '');
+    });
+  }
+  setInterval(tickTimers, 200);
+
+  window.__flash = { drop: function () { if (ws) ws.close(); }, auctions: auctions, cards: cards, placeBid: placeBid, state: function () { return { lastSeq: lastSeq, offset: offset, pending: Object.keys(pending).length, me: me }; } };
+  connect();
+})();
+</script>
+</body>
+</html>

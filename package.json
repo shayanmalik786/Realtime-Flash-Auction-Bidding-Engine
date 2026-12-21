@@ -1,0 +1,41 @@
+{
+  "name": "flash-auction-engine",
+  "version": "1.0.0",
+  "description": "Real-time flash-auction bidding engine: race-free bid commit, WebSocket push snapshots, write-ahead log, tested with 50,000 concurrent bidders",
+  "main": "src/server.js",
+  "license": "MIT",
+  "author": "Shayan Malik, Syed Muhammad Moiz",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/shayanmalik786/Realtime-Flash-Auction-Bidding-Engine.git"
+  },
+  "keywords": [
+    "websocket",
+    "real-time",
+    "auction",
+    "bidding",
+    "write-ahead-log",
+    "concurrency",
+    "load-testing",
+    "nodejs"
+  ],
+  "engines": {
+    "node": ">=20.10"
+  },
+  "scripts": {
+    "start": "node src/index.js",
+    "demo": "node demo/demo.js",
+    "test": "node --test --test-concurrency=1 test/engine.test.js test/server.test.js test/recovery.test.js test/crash.test.js test/cluster.test.js",
+    "loadtest": "node loadtest/loadtest.js",
+    "race-demo": "node demo/naive-race.js",
+    "test:ui": "node --test test/ui.test.js",
+    "bench": "node loadtest/engine-bench.js",
+    "create-auction": "node demo/create-auction.js"
+  },
+  "dependencies": {
+    "ws": "^8.18.0"
+  },
+  "devDependencies": {
+    "jsdom": "^26.0.0"
+  }
+}

@@ -1,0 +1,44 @@
+
+Flash-auction load test: 10,000 concurrent bidders, 3 auctions x 100 units, rush 10s, 2 bids/bot
+server: 1 engine + 2 gateway workers | generators: 2 processes | broadcast every 250 ms | host: 2 CPU, 8 GB RAM
+
+connecting bidders ...
+  connected 10,000 / 10,000 bidders in 2.3 s (0 failed, 0 connection retries)          
+  server reports 10,000 open sockets across 2 gateway workers (5,052 / 4,948)
+opening 3 auctions; bots will bid during the final 10 s ...
+
+Results
+-------
+  sockets held by server at start    : 10,000
+  bids sent / acknowledged           : 20,000 / 20,000
+  outcomes                           : OK=12,255  TOO_LOW=7,586  AUCTION_CLOSED=159
+  bid->ack latency (ms)              : p50 2.5  p95 54.9  p99 84.4  max 157.1
+  snapshot lag, sampled bots (ms)    : p50 71.0  p95 123.0  p99 568.0  (n=5,336)
+  SERVER-SIDE bid latency (ms)       : p50 <= 0.5  p95 <= 20  p99 <= 50  (n=20,000, gateway-in -> engine+WAL -> ack-out, excludes load-generator delay)
+  engine event-loop delay (ms)       : mean 0.32  p99 4.69  max 25.65
+  gateway event-loop delay p99 (ms)  : 23.18, 21
+  CPU-seconds during auction phase   : engine 1.5, gateways 6.6 (server total 8.1 over 17.5 s wall = 0.46 cores) | load generators 9.4 total incl. connect phase
+  memory RSS (MB)                    : engine 67, gateways 111/113, generators 182/163
+  snapshots published / sent         : 57 / 513,375 (conflated 0)
+  WAL: 12,261 lines in 7,030 group-commit writes (largest batch 65)
+  peak in-flight bids on one gateway : 161
+
+Verification
+------------
+  PASS  all bidders connected  (10000/10000)
+  PASS  every bid received exactly one answer  (sent 20000, acked 20000, unanswered 0)
+  PASS  no INTERNAL_ERROR / PERSISTENCE_ERROR / OVERLOADED answers  ({"OK":12255,"TOO_LOW":7586,"AUCTION_CLOSED":159})
+  PASS  server and all gateway workers survived (no crash, no restart)  (pids 1776,1777 -> 1776,1777)
+  PASS  no client was disconnected by the server  (0 unexpected closes; slowKilled=0)
+  PASS  every client received snapshots  (0 without)
+  PASS  item1: closed, and all 10,000 clients hold the identical final board  (1 distinct board(s))
+  PASS  item1: exactly 100 unique winners, sorted by price  (winning prices 18600 .. 18200 (cents))
+  PASS  item2: closed, and all 10,000 clients hold the identical final board  (1 distinct board(s))
+  PASS  item2: exactly 100 unique winners, sorted by price  (winning prices 18600 .. 18200 (cents))
+  PASS  item3: closed, and all 10,000 clients hold the identical final board  (1 distinct board(s))
+  PASS  item3: exactly 100 unique winners, sorted by price  (winning prices 18600 .. 18200 (cents))
+  PASS  accepted-bid count matches between clients and engine  (12255 vs 12255)
+  PASS  replaying the write-ahead log reproduces every auction exactly  (12,261 events replayed)
+
+ALL CHECKS PASSED (14/14)
+exit=0

@@ -1,0 +1,8 @@
+node_modules/
+data/*.jsonl
+*.zip
+*.mp4
+.env
+.DS_Store
+Thumbs.db
+*.log
